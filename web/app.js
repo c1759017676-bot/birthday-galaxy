@@ -72,7 +72,7 @@ let active = false;
 let heartbeatTimer = 0;
 let cardInteraction=null;
 
-const BACKGROUND_MUSIC = { src: "audio/happy-birthday.mp3", title: "Happy Birthday · Alexander Stephens (CC BY-SA 3.0)" };
+const BACKGROUND_MUSIC = { src: "audio/happy-birthday-musicbox.mp3", title: "Happy Birthday · 八音盒" };
 let backgroundAudio = null;
 let musicEnabled = false;
 let musicWanted = false;
@@ -105,7 +105,7 @@ function fadeMusicTo(target,duration,request=musicRequest){
   }
   musicFade=requestAnimationFrame(tick);
 }
-async function setMusic(enabled,immediate=false) {
+async function setMusic(enabled,immediate=false,quiet=false) {
   const request = ++musicRequest;
   musicWanted=Boolean(enabled&&BACKGROUND_MUSIC.src);cancelAnimationFrame(musicFade);
   if (!musicWanted) {
@@ -137,8 +137,10 @@ async function setMusic(enabled,immediate=false) {
     musicWanted=false;
     musicEnabled = false;
     updateMusicButton();
-    status.textContent = "音乐暂时未能开启，祝福仍会照常送达";
-    document.getElementById('workshop-status').textContent='音乐暂时未能开启，点击音符可重试';
+    if(!quiet){
+      status.textContent = "音乐暂时未能开启，祝福仍会照常送达";
+      document.getElementById('workshop-status').textContent='音乐暂时未能开启，点击音符可重试';
+    }
   }
 }
 
@@ -337,8 +339,8 @@ document.getElementById("exit").addEventListener("click", exit);
 cakeEntry.addEventListener("click", enterCake);
 document.getElementById("back-heart").addEventListener("click", backToHeart);
 document.getElementById("cake-exit").addEventListener("click", exit);
-document.getElementById("music").addEventListener("click", () => setMusic(!musicWanted));
-document.getElementById('cake-music').addEventListener('click',()=>setMusic(!musicWanted));
+document.getElementById("music").addEventListener("click", () => { userMuted = musicWanted; setMusic(!musicWanted); });
+document.getElementById('cake-music').addEventListener('click',()=>{ userMuted = musicWanted; setMusic(!musicWanted); });
 const musicReadingObserver=new MutationObserver(()=>{if(musicWanted&&musicEnabled)fadeMusicTo(musicVolume(),600);});
 ['card-reader','wish-letter-dialog'].forEach(id=>musicReadingObserver.observe(document.getElementById(id),{attributes:true,attributeFilter:['open']}));
 window.addEventListener('pagehide',()=>setMusic(false,true));
@@ -366,5 +368,22 @@ if (!BACKGROUND_MUSIC.src) {
   document.getElementById("intro-title").textContent = "点击开启祝福";
   document.getElementById("start-quiet").hidden = true;
 }
-else document.getElementById('intro-title').textContent='点击开启音乐与祝福';
+else document.getElementById('intro-title').textContent='开启这份祝福';
 document.getElementById('birthday-name').focus({preventScroll:true});
+
+// Autoplay on entry (best effort within browser policy): try on load,
+// through the WeChat bridge, and unlock on the first interaction anywhere.
+let userMuted = false;
+function tryAutoplayMusic() {
+  if (!userMuted && !musicEnabled && BACKGROUND_MUSIC.src) setMusic(true, false, true);
+}
+tryAutoplayMusic();
+window.addEventListener('load', () => {
+  tryAutoplayMusic();
+  setTimeout(tryAutoplayMusic, 600);
+  setTimeout(tryAutoplayMusic, 1800);
+});
+document.addEventListener('WeixinJSBridgeReady', tryAutoplayMusic);
+if (window.WeixinJSBridge) tryAutoplayMusic();
+['pointerdown', 'touchstart', 'keydown', 'wheel'].forEach(ev =>
+  document.addEventListener(ev, tryAutoplayMusic, { passive: true, capture: true }));

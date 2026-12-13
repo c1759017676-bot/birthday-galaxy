@@ -72,7 +72,7 @@ let active = false;
 let heartbeatTimer = 0;
 let cardInteraction=null;
 
-const BACKGROUND_MUSIC = { src: "", title: "" };
+const BACKGROUND_MUSIC = { src: "audio/happy-birthday.mp3", title: "Happy Birthday · Alexander Stephens (CC BY-SA 3.0)" };
 let backgroundAudio = null;
 let musicEnabled = false;
 let musicWanted = false;

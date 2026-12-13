@@ -72,7 +72,7 @@ let active = false;
 let heartbeatTimer = 0;
 let cardInteraction=null;
 
-const BACKGROUND_MUSIC = { src: "audio/happy-birthday-musicbox.mp3", title: "Happy Birthday · 八音盒" };
+const BACKGROUND_MUSIC = { src: "audio/happy-birthday-musicbox.mp3?v=2", title: "Happy Birthday · 八音盒" };
 let backgroundAudio = null;
 let musicEnabled = false;
 let musicWanted = false;
@@ -134,6 +134,29 @@ async function setMusic(enabled,immediate=false,quiet=false) {
     updateMusicButton();
   } catch {
     if(request!==musicRequest)return;
+    if(quiet && backgroundAudio){
+      // Muted autoplay is allowed almost everywhere; unmute as soon as possible.
+      try{
+        backgroundAudio.muted=true;
+        await backgroundAudio.play();
+        musicWanted=true; musicEnabled=true;
+        backgroundAudio.volume=musicVolume();
+        updateMusicButton();
+        let tries=0;
+        const unmuteTimer=setInterval(()=>{
+          if(!backgroundAudio||userMuted||!backgroundAudio.muted){clearInterval(unmuteTimer);return;}
+          backgroundAudio.muted=false;
+          setTimeout(()=>{
+            if(backgroundAudio && backgroundAudio.paused && !userMuted){
+              backgroundAudio.muted=true;
+              backgroundAudio.play().catch(()=>{});
+              if(++tries>=3)clearInterval(unmuteTimer);
+            } else clearInterval(unmuteTimer);
+          },350);
+        },900);
+        return;
+      }catch{}
+    }
     musicWanted=false;
     musicEnabled = false;
     updateMusicButton();
@@ -375,8 +398,13 @@ document.getElementById('birthday-name').focus({preventScroll:true});
 // through the WeChat bridge, and unlock on the first interaction anywhere.
 let userMuted = false;
 function tryAutoplayMusic() {
-  if (!userMuted && !musicEnabled && BACKGROUND_MUSIC.src) setMusic(true, false, true);
+  if (userMuted) return;
+  if (backgroundAudio && musicEnabled && backgroundAudio.muted) { backgroundAudio.muted = false; return; }
+  if (!musicEnabled && BACKGROUND_MUSIC.src) setMusic(true, false, true);
 }
+window.addEventListener('pageshow', tryAutoplayMusic);
+window.addEventListener('focus', tryAutoplayMusic);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) tryAutoplayMusic(); });
 tryAutoplayMusic();
 window.addEventListener('load', () => {
   tryAutoplayMusic();
